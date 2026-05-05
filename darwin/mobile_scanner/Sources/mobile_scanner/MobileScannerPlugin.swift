@@ -11,7 +11,7 @@ import VideoToolbox
   import FlutterMacOS
 #endif
 
-public class MobileScannerPlugin: NSObject, FlutterPlugin, FlutterStreamHandler, FlutterTexture, AVCaptureVideoDataOutputSampleBufferDelegate {
+public class MobileScannerPlugin: NSObject, FlutterPlugin, FlutterStreamHandler, AVCaptureVideoDataOutputSampleBufferDelegate {
     
     let registry: FlutterTextureRegistry
     
@@ -20,6 +20,9 @@ public class MobileScannerPlugin: NSObject, FlutterPlugin, FlutterStreamHandler,
 
     // Texture id of the camera preview
     var textureId: Int64!
+
+    // Texture instance
+    var texture: MobileScannerTexture?
 
     // Capture session of the camera
     var captureSession: AVCaptureSession?
@@ -132,14 +135,7 @@ public class MobileScannerPlugin: NSObject, FlutterPlugin, FlutterStreamHandler,
         return nil
     }
     
-    // FlutterTexture
-    public func copyPixelBuffer() -> Unmanaged<CVPixelBuffer>? {
-        guard let buffer = latestBuffer else {
-            return nil
-        }
 
-        return Unmanaged<CVPixelBuffer>.passRetained(buffer)
-    }
     
     var nextScanTime = 0.0
     var imagesCurrentlyBeingProcessed = false
@@ -355,7 +351,10 @@ public class MobileScannerPlugin: NSObject, FlutterPlugin, FlutterStreamHandler,
             return
         }
 
-        textureId = textureId ?? registry.register(self)
+        if texture == nil {
+            texture = MobileScannerTexture(self)
+        }
+        textureId = textureId ?? registry.register(texture!)
         captureSession = AVCaptureSession()
 
         let argReader = MapArgumentReader(call.arguments as? [String: Any])
@@ -1330,3 +1329,20 @@ extension UIDeviceOrientation {
     }
 }
 #endif
+
+class MobileScannerTexture: NSObject, FlutterTexture {
+    weak var plugin: MobileScannerPlugin?
+    
+    init(_ plugin: MobileScannerPlugin) {
+        self.plugin = plugin
+        super.init()
+    }
+    
+    func copyPixelBuffer() -> Unmanaged<CVPixelBuffer>? {
+        guard let buffer = plugin?.latestBuffer else {
+            return nil
+        }
+
+        return Unmanaged<CVPixelBuffer>.passRetained(buffer)
+    }
+}
